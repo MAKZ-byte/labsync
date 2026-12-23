@@ -1,0 +1,100 @@
+LABSYNC - 8086 RESERVATION CONFLICT CHECKER : TEST CASES
+=========================================================
+Rule under test (same as timesOverlap() in src/services/labSyncService.ts):
+
+        CONFLICT  <=>  startA < endB   AND   startB < endA        (strict <)
+
+Times are converted to minutes since midnight (HH*60 + MM).
+Range A = 10:15-11:45  = 615..705 minutes   (reservation RES-401 in mockData.ts)
+
+
+PART 1 - THE THREE REQUIRED SCENARIOS
+-------------------------------------
+ #  Scenario                   Range A        Range B        startA<endB  startB<endA  EXPECTED
+ 1  Overlapping times          10:15-11:45    11:00-12:30    615<750 yes  660<705 yes  CONFLICT
+ 2  Non-overlapping times      10:15-11:45    13:00-14:30    615<870 yes  780<705 NO   NO CONFLICT
+ 3  B starts exactly when A    10:15-11:45    11:45-13:15    615<795 yes  705<705 NO   NO CONFLICT
+    ends (back-to-back)                                                  (equal, not less)
+
+Case 3 is the important boundary case: 705 < 705 is FALSE, so the bookings
+touch but do not overlap. The program uses JAE (jump if above-or-equal),
+which also jumps when the values are equal, so equality = "no overlap".
+
+
+PART 2 - EXTRA BOUNDARY CASES (also in menu option 3)
+-----------------------------------------------------
+ 4  B ends exactly when A starts   10:15-11:45  08:45-10:15   NO CONFLICT
+ 5  B completely inside A          10:15-11:45  10:30-11:00   CONFLICT
+ 6  Identical ranges               10:15-11:45  10:15-11:45   CONFLICT
+ 7  Overlap by only 1 minute       10:15-11:45  11:44-13:00   CONFLICT
+ 8  B completely contains A        10:15-11:45  07:00-18:00   CONFLICT
+
+ Range validity (TypeScript: "End time must be later than start time"):
+ 9  12:00-11:00  end before start   -> INVALID
+10  10:00-10:00  zero length        -> INVALID
+11  10:00-11:00  normal             -> VALID
+
+
+HOW TO RUN PART 1 AND PART 2 AUTOMATICALLY
+------------------------------------------
+Start the program, press  3.  Expected output:
+
+   1. ...partial overlap       => CONFLICT     [PASS]
+   2. ...no overlap            => NO CONFLICT  [PASS]
+   3. ...B starts when A ends  => NO CONFLICT  [PASS]
+   ... (11 lines in total)
+   Tests passed: 11 of 11
+   ALL TESTS PASSED
+
+
+HOW TO RUN THE THREE REQUIRED SCENARIOS BY HAND (menu option 1)
+---------------------------------------------------------------
+Press 1, then type the four times (press Enter after each time):
+
+ Scenario 1 (overlap):        10:15  11:45  11:00  12:30   -> RESULT: CONFLICT
+ Scenario 2 (no overlap):     10:15  11:45  13:00  14:30   -> RESULT: NO CONFLICT
+ Scenario 3 (touching):       10:15  11:45  11:45  13:15   -> RESULT: NO CONFLICT
+                                                              + "Back-to-back bookings are allowed"
+
+
+PART 3 - CHECK AGAINST THE RESERVATION TABLE (menu option 2)
+------------------------------------------------------------
+The table copies the reservations of mockData.ts:
+   RES-401  lab 2 (B-204)  02-Dec  10:15-11:45  Confirmed
+   RES-402  lab 1 (A-101)  02-Dec  14:00-15:30  Confirmed
+   RES-403  lab 4 (D-302)  03-Dec  12:00-13:30  Pending
+   RES-404  lab 3 (C-108)  04-Dec  08:30-10:00  Confirmed
+   RES-999  lab 2 (B-204)  02-Dec  13:00-14:30  Cancelled   <- extra DEMO record, not in mockData.ts
+
+Press 2, then type: lab digit (no Enter needed), day + Enter, start + Enter, end + Enter.
+
+ Lab Day  Start  End    EXPECTED RESULT
+  2  02   11:00  12:00  BLOCKED  (conflicts with RES-401, overlap)
+  2  02   11:45  13:00  ACCEPTED (starts exactly when RES-401 ends)
+  2  02   13:30  14:00  ACCEPTED (only overlaps RES-999 which is CANCELLED -> ignored)
+  2  02   13:00  14:30  ACCEPTED (exactly the cancelled slot -> ignored)
+  1  02   11:00  12:00  ACCEPTED (different lab)
+  2  03   10:30  11:00  ACCEPTED (different date)
+  3  04   09:00  09:30  BLOCKED  (conflicts with RES-404)
+  4  03   13:00  14:00  BLOCKED  (conflicts with RES-403; Pending still counts)
+  4  03   13:30  14:00  ACCEPTED (starts exactly when RES-403 ends)
+  2  02   12:00  11:00  ERROR: End time must be later than start time.
+
+
+PART 4 - INPUT VALIDATION
+-------------------------
+ Time "9:30", "25:00", "10:75", "ab:cd"  -> "Invalid time. Use HH:MM ..." and asks again
+ Lab "9" or "0"                          -> "Invalid laboratory..." and asks again
+ Day "45", "00", "2"                     -> "Invalid day..." and asks again
+ Menu key "9"                            -> "Invalid choice..."
+
+
+RESULTS ACTUALLY OBSERVED (assembled with JWasm 2.22 in strict 8086 mode, run in DOSBox 0.74)
+---------------------------------------------------------------------------------------------
+ - Menu option 3:   11 of 11 tests passed.
+ - Menu option 2:   all 10 rows of Part 3 gave the expected result.
+ - Menu option 1:   129 random + boundary time pairs were run through both this
+                    program and the real TypeScript validateReservationRequest();
+                    all 129 answers were identical (75 conflicts, 54 non-conflicts).
+ - Part 4:          invalid inputs were rejected and re-prompted as described.
+ NOT tested: EMU8086 itself (Windows-only program, not available in the test environment).

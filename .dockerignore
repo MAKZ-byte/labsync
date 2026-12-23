@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+coverage
+.git
+.gitignore
+.env*
+*.log
+.DS_Store
+Dockerfile
+docker-compose.yml
+.dockerignore
+# Assembly sources are for the COAL demo only and are not part of the web image
+assembly

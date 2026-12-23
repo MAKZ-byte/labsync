@@ -1,0 +1,9 @@
+# One-command start:  docker compose up --build
+# Then open:          http://localhost:3000
+services:
+  labsync:
+    build: .
+    image: labsync:latest
+    container_name: labsync
+    ports:
+      - "3000:80"   # host port 3000 -> nginx port 80 inside the container
